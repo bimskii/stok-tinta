@@ -13,7 +13,7 @@ const cl = c => c.color ? `${c.code} - ${c.color}` : c.code
 const oriSel = () => `<select id="ori" aria-label="Orientasi cetak"><option value="portrait"${S.ori !== 'landscape' ? ' selected' : ''}>Cetak potret</option><option value="landscape"${S.ori === 'landscape' ? ' selected' : ''}>Cetak lanskap</option></select>`
 const today = () => new Date().toLocaleDateString('en-CA')
 const idDate = d => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum — segera lakukan restok.</span>' : ''}`
+const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum.</span>' : ''}`
 const opts = (l, v, t, sel, blank) => (blank ? '<option value="">Pilih…</option>' : '') + l.map(x => `<option value="${x[v]}"${String(x[v]) === String(sel) ? ' selected' : ''}>${esc(t(x))}</option>`).join('')
 const ok = ({ error }) => { if (error) throw new Error(error.code === '23505' ? 'Data sudah ada (duplikat).' : error.code === '23503' ? 'Data masih digunakan sehingga tidak dapat dihapus.' : error.code === '42501' ? 'Akses ditolak: izin tidak mencukupi.' : error.code === '23514' ? 'Nilai tidak valid (cek Min ≤ Max dan bilangan nonnegatif).' : error.message) }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 4000) }
