@@ -12,7 +12,7 @@ const isAdmin = () => S.profile?.role === 'admin' && S.profile?.active
 const cl = c => c.color ? `${c.code} - ${c.color}` : c.code
 const today = () => new Date().toLocaleDateString('en-CA')
 const idDate = d => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum.</span>' : ''}`
+const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum — segera lakukan restok.</span>' : ''}`
 const opts = (l, v, t, sel, blank) => (blank ? '<option value="">Pilih…</option>' : '') + l.map(x => `<option value="${x[v]}"${String(x[v]) === String(sel) ? ' selected' : ''}>${esc(t(x))}</option>`).join('')
 const ok = ({ error }) => { if (error) throw new Error(error.code === '23505' ? 'Data sudah ada (duplikat).' : error.code === '23503' ? 'Data masih digunakan sehingga tidak dapat dihapus.' : error.code === '42501' ? 'Akses ditolak: izin tidak mencukupi.' : error.code === '23514' ? 'Nilai tidak valid (cek Min ≤ Max dan bilangan nonnegatif).' : error.message) }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 4000) }
@@ -42,7 +42,7 @@ function render() {
   if (!S.user) {
     app.innerHTML = `<form class="login" id="login"><img src="/logo.png" alt="B&amp;B Zipper"><h1>Stok Tinta Printer</h1><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><p class="err" id="lerr" role="alert"></p><button class="btn pri">Masuk</button></form>`; return
   }
-  const tabs = [['stok', 'Stok Tinta'], ['printer', 'Data Printer'], ['kode', 'Kode Tinta'], ['ambil', 'Pengambilan Tinta'], ...(isAdmin() ? [['admin', 'Admin']] : [])]
+  const tabs = isAdmin() ? [['stok', 'Stok Tinta'], ['printer', 'Data Printer'], ['kode', 'Kode Tinta'], ['ambil', 'Pengambilan Tinta'], ['admin', 'Admin']] : [['stok', 'Stok Tinta'], ['ambil', 'Pengambilan Tinta']]
   app.innerHTML = `<header class="top"><img class="brand" src="/logo.png" alt="B&amp;B Zipper"><nav>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><span class="who">${esc(S.user.email)} <button data-act="out">Keluar</button></span></header><main id="main"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>`
   const m = $('#main')
   if (S.loading) m.innerHTML = '<div class="state">Memuat data…</div>'
@@ -57,7 +57,7 @@ function stokView() {
   <select id="fp" aria-label="Filter printer"><option value="">Semua printer</option>${opts(S.printers, 'id', p => p.name, f.printer)}</select>
   <select id="fc" aria-label="Filter kode tinta"><option value="">Semua kode/warna</option>${opts(S.codes, 'id', cl, f.code)}</select>
   <select id="fs" aria-label="Filter status"><option value="">Semua status</option>${['restok', 'normal', 'lebih'].map(k => `<option value="${k}"${f.status === k ? ' selected' : ''}>${LBL[k].slice(2)}</option>`).join('')}</select>
-  <button class="btn" data-act="clear">Hapus filter</button><button class="btn" data-act="print">Cetak Stok</button>${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
+  <button class="btn" data-act="clear">Hapus filter</button>${A ? '<button class="btn" data-act="print">Cetak Stok</button>' : ''}${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
   <div class="wrap"><table><thead><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div>`
   fillStok()
@@ -168,7 +168,7 @@ document.addEventListener('click', async e => {
   if (a === 'out') { await sb.auth.signOut(); S.user = null; render() }
   else if (a === 'retry') load()
   else if (a === 'close') $('#dlg').close()
-  else if (a === 'print') window.print()
+  else if (a === 'print') { if (S.tab === 'stok' && !isAdmin()) return; window.print() }
   else if (a === 'clear') { S.f = { q: '', printer: '', code: '', status: '' }; S.pf = { q: '', from: '', to: '' }; render() }
   else if (a === 'add-stok') stokForm()
   else if (a === 'edit-stok') stokForm(find(S.stocks))
