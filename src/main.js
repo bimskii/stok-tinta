@@ -6,8 +6,8 @@ const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const S = { user: null, profile: null, tab: 'stok', loading: false, err: '', printers: [], codes: [], stocks: [], pickups: [], profiles: [],
   f: { q: '', printer: '', code: '', status: '' }, pf: { q: '', from: '', to: '' } }
-const LBL = { restok: '⚠ Perlu Restok', normal: '✓ Normal', lebih: '▲ Melebihi Maksimum' }
-const status = r => r.selisih < 0 ? 'restok' : r.current_stock > r.max_stock ? 'lebih' : 'normal'
+const LBL = { restok: '⚠ Perlu Restok', normal: '✓ Cukup', lebih: '▲ Melebihi Maksimum' }
+const status = r => r.current_stock < r.min_stock ? 'restok' : r.current_stock > r.max_stock ? 'lebih' : 'normal'
 const isAdmin = () => S.profile?.role === 'admin' && S.profile?.active
 const cl = c => c.color ? `${c.code} - ${c.color}` : c.code
 const today = () => new Date().toLocaleDateString('en-CA')
@@ -59,7 +59,7 @@ function stokView() {
   <select id="fs" aria-label="Filter status"><option value="">Semua status</option>${['restok', 'normal', 'lebih'].map(k => `<option value="${k}"${f.status === k ? ' selected' : ''}>${LBL[k].slice(2)}</option>`).join('')}</select>
   <button class="btn" data-act="clear">Hapus filter</button><button class="btn" data-act="print">Cetak Stok</button>${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
-  <div class="wrap"><table><thead><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Selisih</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div>`
+  <div class="wrap"><table><thead><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div>`
   fillStok()
 }
 function fillStok() {
@@ -68,14 +68,14 @@ function fillStok() {
     .sort((a, b) => a.printers.name.localeCompare(b.printers.name) || cl(a.ink_codes).localeCompare(cl(b.ink_codes)))
   let last = null
   $('#tb').innerHTML = rows.map(r => { const s = status(r), first = r.printer_id !== last; last = r.printer_id
-    return `<tr class="${s === 'restok' ? 'rs ' : ''}${first ? 'first' : ''}"><td>${esc(r.printers.name)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.min_stock}</td><td class="n">${r.selisih}</td><td class="n">${r.max_stock}</td><td class="n">${r.current_stock}</td><td>${badge(s)}</td>${A ? `<td class="act"><button class="btn" data-act="edit-stok" data-id="${r.id}">Ubah</button> <button class="btn" data-act="del-stok" data-id="${r.id}">Hapus</button></td>` : ''}</tr>` }).join('')
+    return `<tr class="${s === 'restok' ? 'rs ' : ''}${first ? 'first' : ''}"><td>${esc(r.printers.name)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.min_stock}</td><td class="n">${r.max_stock}</td><td class="n">${r.current_stock}</td><td>${badge(s)}</td>${A ? `<td class="act"><button class="btn" data-act="edit-stok" data-id="${r.id}">Ubah</button> <button class="btn" data-act="del-stok" data-id="${r.id}">Hapus</button></td>` : ''}</tr>` }).join('')
     || `<tr><td colspan="8">Tidak ada data yang cocok. Ubah filter${A ? ' atau tambah catatan stok' : ''}.</td></tr>`
 }
 function stokForm(r = {}) {
   const num = (n, l, v) => `<label>${l}<input name="${n}" type="number" step="1" inputmode="numeric" value="${v ?? ''}"></label>`
   form(r.id ? 'Ubah catatan stok' : 'Tambah catatan stok', `<label>Printer<select name="printer_id">${opts(S.printers, 'id', p => p.name, r.printer_id, 1)}</select></label>
   <label>Kode Tinta<select name="ink_code_id">${opts(S.codes, 'id', cl, r.ink_code_id, 1)}</select></label>
-  ${num('min_stock', 'Min', r.min_stock)}${num('selisih', 'Selisih (Stok − Min)', r.selisih)}${num('max_stock', 'Max', r.max_stock)}${num('current_stock', 'Stok Saat Ini', r.current_stock)}<div id="prev"></div>`,
+  ${num('min_stock', 'Min', r.min_stock)}${num('max_stock', 'Max', r.max_stock)}${num('current_stock', 'Stok Saat Ini', r.current_stock)}<div id="prev"></div>`,
   async d => {
     const lab = { min_stock: 'Min', max_stock: 'Max', current_stock: 'Stok Saat Ini' }, v = {}
     if (!d.printer_id) throw new Error('Printer wajib dipilih.')
@@ -85,12 +85,9 @@ function stokForm(r = {}) {
     const row = { printer_id: +d.printer_id, ink_code_id: +d.ink_code_id, ...v }
     ok(r.id ? await sb.from('ink_stocks').update(row).eq('id', r.id) : await sb.from('ink_stocks').insert(row))
   },
-  (f, e) => {
-    const g = n => f.elements[n].value.trim(), n = e.target.name, mn = g('min_stock'), cu = g('current_stock'), sl = g('selisih')
-    if (n === 'selisih' && mn !== '' && sl !== '') f.elements.current_stock.value = +mn + +sl
-    else if (!n || n === 'min_stock' || n === 'current_stock') { if (mn !== '' && cu !== '') f.elements.selisih.value = cu - mn }
-    const s2 = g('selisih'), c2 = g('current_stock'), mx = g('max_stock')
-    $('#prev').innerHTML = s2 === '' ? '' : badge(+s2 < 0 ? 'restok' : c2 !== '' && mx !== '' && +c2 > +mx ? 'lebih' : 'normal')
+  f => {
+    const g = n => f.elements[n].value.trim(), mn = g('min_stock'), cu = g('current_stock'), mx = g('max_stock')
+    $('#prev').innerHTML = mn === '' || cu === '' ? '' : badge(+cu < +mn ? 'restok' : mx !== '' && +cu > +mx ? 'lebih' : 'normal')
   })
 }
 
