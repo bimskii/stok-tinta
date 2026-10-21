@@ -10,7 +10,7 @@ const LBL = { restok: '⚠ Perlu Restok', normal: '✓ Cukup', lebih: '▲ Meleb
 const status = r => r.current_stock < r.min_stock ? 'restok' : r.current_stock > r.max_stock ? 'lebih' : 'normal'
 const isAdmin = () => S.profile?.role === 'admin' && S.profile?.active
 const cl = c => c.color ? `${c.code} - ${c.color}` : c.code
-const oriSel = () => `<select id="ori" aria-label="Orientasi cetak"><option value="portrait"${S.ori !== 'landscape' ? ' selected' : ''}>Cetak potret</option><option value="landscape"${S.ori === 'landscape' ? ' selected' : ''}>Cetak lanskap</option></select>`
+const oriSel = () => `<select id="ori" aria-label="Orientasi cetak"><option value="portrait"${S.ori !== 'landscape' ? ' selected' : ''}>Cetak Potrait</option><option value="landscape"${S.ori === 'landscape' ? ' selected' : ''}>Cetak Landscape</option></select>`
 const today = () => new Date().toLocaleDateString('en-CA')
 const idDate = d => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
 const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum.</span>' : ''}`
