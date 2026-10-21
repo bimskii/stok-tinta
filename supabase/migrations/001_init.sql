@@ -15,6 +15,8 @@ create table public.pickups(id bigint generated always as identity primary key, 
   ink_code_id bigint not null references ink_codes(id) on delete restrict,
   stock_id bigint references ink_stocks(id) on delete set null,
   qty int not null check(qty>0), note text, created_by uuid default auth.uid(), created_at timestamptz default now(), updated_at timestamptz default now());
+create table public.app_settings(id int primary key check(id=1), auto_deduct boolean not null default false);
+insert into app_settings values(1,false);
 
 create function public.touch() returns trigger language plpgsql as $$ begin new.updated_at=now(); return new; end $$;
 create trigger t1 before update on ink_stocks for each row execute function touch();
@@ -28,30 +30,34 @@ begin insert into profiles(id,email,role) values(new.id,new.email,case when exis
 create trigger on_auth_user_created after insert on auth.users for each row execute function handle_new_user();
 
 alter table profiles enable row level security; alter table printers enable row level security; alter table ink_codes enable row level security;
-alter table ink_stocks enable row level security; alter table pickups enable row level security;
+alter table ink_stocks enable row level security; alter table pickups enable row level security; alter table app_settings enable row level security;
 create policy p_sel on profiles for select using(id=auth.uid() or is_admin());
 create policy p_upd on profiles for update using(is_admin()) with check(is_admin());
 create policy r1 on printers for select using(is_active()); create policy w1 on printers for all using(is_admin()) with check(is_admin());
 create policy r2 on ink_codes for select using(is_active()); create policy w2 on ink_codes for all using(is_admin()) with check(is_admin());
 create policy r3 on ink_stocks for select using(is_active()); create policy w3 on ink_stocks for all using(is_admin()) with check(is_admin());
 create policy r4 on pickups for select using(is_active()); create policy w4 on pickups for all using(is_admin()) with check(is_admin());
+create policy r5 on app_settings for select using(is_active()); create policy w5 on app_settings for update using(is_admin()) with check(is_admin());
 
 -- Pencatatan pengambilan (atomik). Pengguna biasa hanya lewat fungsi ini.
 create function public.catat_pengambilan(p_date date,p_name text,p_division text,p_stock_id bigint,p_qty int,p_note text) returns jsonb
 language plpgsql security definer set search_path=public as $$
-declare s ink_stocks; v_before int;
+declare s ink_stocks; v_auto boolean; v_before int;
 begin
   if not is_active() then raise exception 'Akses ditolak.'; end if;
   if p_qty is null or p_qty<=0 then raise exception 'Jumlah harus bilangan bulat lebih dari nol.'; end if;
   if coalesce(trim(p_name),'')='' or coalesce(trim(p_division),'')='' then raise exception 'Nama dan divisi wajib diisi.'; end if;
   select * into s from ink_stocks where id=p_stock_id for update;
   if not found then raise exception 'Data stok tidak ditemukan.'; end if;
+  select auto_deduct into v_auto from app_settings where id=1;
   v_before:=s.current_stock;
-  if s.current_stock<p_qty then raise exception 'Stok tidak mencukupi (tersedia %).',s.current_stock; end if;
+  if v_auto then
+    if s.current_stock<p_qty then raise exception 'Stok tidak mencukupi (tersedia %).',s.current_stock; end if;
     update ink_stocks set current_stock=current_stock-p_qty where id=s.id;
+  end if;
   insert into pickups(taken_on,name,division,ink_code_id,stock_id,qty,note)
   values(case when is_admin() then coalesce(p_date,current_date) else current_date end,trim(p_name),trim(p_division),s.ink_code_id,s.id,p_qty,nullif(trim(p_note),''));
-  return jsonb_build_object('before',v_before,'after',v_before-p_qty);
+  return jsonb_build_object('deducted',v_auto,'before',v_before,'after',case when v_auto then v_before-p_qty else v_before end);
 end $$;
 grant execute on function public.catat_pengambilan to authenticated;
 

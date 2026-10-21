@@ -4,7 +4,7 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPAB
 const sb = createClient(URL_ || 'http://localhost', KEY || 'x')
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const S = { user: null, profile: null, tab: 'stok', loading: false, err: '', printers: [], codes: [], stocks: [], pickups: [], profiles: [],
+const S = { user: null, profile: null, tab: 'stok', loading: false, err: '', printers: [], codes: [], stocks: [], pickups: [], profiles: [], auto: false,
   f: { q: '', printer: '', code: '', status: '' }, pf: { q: '', from: '', to: '' } }
 const LBL = { restok: '⚠ Perlu Restok', normal: '✓ Normal', lebih: '▲ Melebihi Maksimum' }
 const status = r => r.selisih < 0 ? 'restok' : r.current_stock > r.max_stock ? 'lebih' : 'normal'
@@ -26,12 +26,13 @@ async function load() {
     if (!pr || !pr.active) { await sb.auth.signOut(); S.user = null; S.loading = false; render(); $('#lerr').textContent = 'Akun Anda dinonaktifkan atau belum terdaftar. Hubungi admin.'; return }
     const q = [sb.from('printers').select('*').order('name'), sb.from('ink_codes').select('*').order('code').order('color'),
       sb.from('ink_stocks').select('*, printers(name), ink_codes(code,color)'),
-      sb.from('pickups').select('*, ink_codes(code,color)').order('taken_on', { ascending: false }).order('id', { ascending: false }).limit(500)]
+      sb.from('pickups').select('*, ink_codes(code,color)').order('taken_on', { ascending: false }).order('id', { ascending: false }).limit(500),
+      sb.from('app_settings').select('auto_deduct').eq('id', 1).single()]
     if (isAdmin()) q.push(sb.from('profiles').select('*').order('created_at'))
     const r = await Promise.all(q)
     const bad = r.find(x => x.error); if (bad) throw bad.error
     ;[S.printers, S.codes, S.stocks, S.pickups] = r.slice(0, 4).map(x => x.data)
-    S.profiles = r[4]?.data || []
+    S.auto = r[4].data.auto_deduct; S.profiles = r[5]?.data || []
   } catch (e) { S.err = e.message || 'Gagal memuat data.' }
   S.loading = false; render()
 }
@@ -40,10 +41,10 @@ function render() {
   const app = $('#app')
   if (!URL_ || !KEY) { app.innerHTML = '<div class="state err">VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY belum diatur. Lihat README.</div>'; return }
   if (!S.user) {
-    app.innerHTML = `<form class="login" id="login"><img src="/logo.png" alt="B&amp;B Zipper"><h1>Stok Tinta Printer</h1><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><p class="err" id="lerr" role="alert"></p><button class="btn pri">Masuk</button></form>`; return
+    app.innerHTML = `<form class="login" id="login"><h1>Stok Tinta Printer</h1><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><p class="err" id="lerr" role="alert"></p><button class="btn pri">Masuk</button></form>`; return
   }
   const tabs = [['stok', 'Stok Tinta'], ['printer', 'Data Printer'], ['kode', 'Kode Tinta'], ['ambil', 'Pengambilan Tinta'], ...(isAdmin() ? [['admin', 'Admin']] : [])]
-  app.innerHTML = `<header class="top"><img class="brand" src="/logo.png" alt="B&amp;B Zipper"><nav>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><span class="who">${esc(S.user.email)} <button data-act="out">Keluar</button></span></header><main id="main"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>`
+  app.innerHTML = `<header class="top"><b>Stok Tinta</b><nav>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><span class="who">${esc(S.user.email)} <button data-act="out">Keluar</button></span></header><main id="main"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>`
   const m = $('#main')
   if (S.loading) m.innerHTML = '<div class="state">Memuat data…</div>'
   else if (S.err) m.innerHTML = `<div class="state"><p class="err">Gagal memuat data: ${esc(S.err)}</p><button class="btn pri" data-act="retry">Coba lagi</button></div>`
@@ -58,7 +59,7 @@ function stokView() {
   <select id="fc" aria-label="Filter kode tinta"><option value="">Semua kode/warna</option>${opts(S.codes, 'id', cl, f.code)}</select>
   <select id="fs" aria-label="Filter status"><option value="">Semua status</option>${['restok', 'normal', 'lebih'].map(k => `<option value="${k}"${f.status === k ? ' selected' : ''}>${LBL[k].slice(2)}</option>`).join('')}</select>
   <button class="btn" data-act="clear">Hapus filter</button><button class="btn" data-act="print">Cetak Stok</button>${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
-  <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
+  <div class="only-print"><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
   <div class="wrap"><table><thead><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Selisih</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div>`
   fillStok()
 }
@@ -112,7 +113,7 @@ function pickView() {
   const p = S.pf
   $('#main').innerHTML = `<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
   <button class="btn" data-act="clear">Hapus filter</button><button class="btn" data-act="print">Cetak Pengambilan</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
-  <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
+  <div class="only-print"><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
   <div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th>${isAdmin() ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div>
   <div class="sign"><div>Pengambil</div><div>Petugas</div></div>`
   fillPick()
@@ -127,20 +128,21 @@ function fillPick() {
 function pickForm() {
   form('Catat pengambilan tinta', `<label>Tanggal<input name="taken_on" type="date" value="${today()}" ${isAdmin() ? '' : 'disabled'}></label><label>Nama<input name="name"></label><label>Divisi<input name="division"></label>
   <label>Kode Tinta<select name="stock_id">${opts(S.stocks.slice().sort((a, b) => cl(a.ink_codes).localeCompare(cl(b.ink_codes))), 'id', r => `${cl(r.ink_codes)} · ${r.printers.name} (stok ${r.current_stock})`, '', 1)}</select></label>
-  <label>Jumlah<input name="qty" type="number" min="1" step="1"></label><label>Keterangan (opsional)<textarea name="note" rows="2"></textarea></label><p>Stok akan dikurangi otomatis sesuai jumlah yang diambil.</p>`,
+  <label>Jumlah<input name="qty" type="number" min="1" step="1"></label><label>Keterangan (opsional)<textarea name="note" rows="2"></textarea></label>${S.auto ? '<p>Stok akan dikurangi otomatis.</p>' : ''}`,
   async d => {
     const q = Number(d.qty)
     if (!d.name.trim() || !d.division.trim() || !d.stock_id) throw new Error('Nama, divisi, dan kode tinta wajib diisi.')
     if (!d.qty || !Number.isInteger(q) || q <= 0) throw new Error('Jumlah harus bilangan bulat lebih dari nol.')
     const { data, error } = await sb.rpc('catat_pengambilan', { p_date: d.taken_on || null, p_name: d.name, p_division: d.division, p_stock_id: +d.stock_id, p_qty: q, p_note: d.note })
     if (error) throw new Error(error.message)
-    toast(`Tersimpan. Stok ${data.before} → ${data.after}`)
+    toast(data.deducted ? `Tersimpan. Stok ${data.before} → ${data.after}` : 'Pengambilan tersimpan (stok tidak dikurangi otomatis).')
   })
 }
 
 /* ---------- Admin ---------- */
 function adminView() {
-  $('#main').innerHTML = `<p class="noprint">Akun baru dibuat lewat Supabase (Authentication → Users → Add user); akun otomatis berperan Pengguna.</p>
+  $('#main').innerHTML = `<div class="bar"><label><input type="checkbox" id="auto" ${S.auto ? 'checked' : ''}> Kurangi stok otomatis saat ada pengambilan</label></div>
+  <p class="noprint">Akun baru dibuat lewat Supabase (Authentication → Users → Add user); akun otomatis berperan Pengguna.</p>
   <div class="wrap"><table><thead><tr><th>Email</th><th>Peran</th><th>Aktif</th></tr></thead><tbody>${S.profiles.map(u => `<tr><td>${esc(u.email)}</td><td><select data-uid="${u.id}" data-f="role"><option value="user"${u.role === 'user' ? ' selected' : ''}>Pengguna</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>Admin</option></select></td><td><input type="checkbox" data-uid="${u.id}" data-f="active" ${u.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>`
 }
 
@@ -192,7 +194,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target
   try {
-    if (t.dataset.uid) {
+    if (t.id === 'auto') { ok(await sb.from('app_settings').update({ auto_deduct: t.checked }).eq('id', 1)); S.auto = t.checked; toast('Pengaturan disimpan.') }
+    else if (t.dataset.uid) {
       const u = S.profiles.find(x => x.id === t.dataset.uid), v = t.dataset.f === 'active' ? t.checked : t.value
       if (u.id === S.user.id && ((t.dataset.f === 'active' && !v) || (t.dataset.f === 'role' && v !== 'admin'))) { toast('Anda tidak dapat menurunkan atau menonaktifkan akun sendiri.'); return adminView() }
       ok(await sb.from('profiles').update({ [t.dataset.f]: v }).eq('id', u.id)); u[t.dataset.f] = v; toast('Perubahan disimpan.')

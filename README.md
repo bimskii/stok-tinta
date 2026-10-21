@@ -23,5 +23,4 @@ npm run dev
 ## Hak akses
 - **Admin**: kelola printer, kode tinta, stok, catatan pengambilan, peran/status akun, dan pengaturan pengurangan stok otomatis.
 - **Pengguna**: melihat/mencari/mencetak stok dan mencatat pengambilan. Izin ditegakkan oleh RLS dan fungsi `catat_pengambilan`, bukan hanya oleh tampilan.
-- Stok otomatis berkurang setiap ada pengambilan (atomik di database); transaksi ditolak bila stok kurang.
-- Jika Anda sudah menjalankan `001_init.sql` versi lama, jalankan juga `002_stok_selalu_berkurang.sql`.
+- Pengurangan stok otomatis **mati secara bawaan**; aktifkan di menu Admin.
