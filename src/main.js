@@ -143,7 +143,7 @@ function adminView() {
 
 /* ---------- Dialog ---------- */
 function form(title, body, onSave, onInput) {
-  const d = $('#dlg')
+  const d = $('#dlg'); d.style.width = ''
   d.innerHTML = `<form id="df"><h2>${title}</h2>${body}<p class="err" id="ferr" role="alert"></p><div class="row"><button type="button" class="btn" data-act="close">Batal</button><button class="btn pri" id="fsave">Simpan</button></div></form>`
   const f = $('#df')
   if (onInput) { f.addEventListener('input', e => onInput(f, e)); onInput(f, { target: {} }) }
@@ -162,12 +162,12 @@ async function del(table, id, msg) {
 /* ---------- Form pengambilan ---------- */
 const setPage = o => { const st = $('#pg') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg' })); st.textContent = `@page{size:A4 ${o === 'landscape' ? 'landscape' : 'portrait'};margin:0}` }
 const slip = r => {
-  const st = S.stocks.find(x => x.id === r.stock_id), row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`
-  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h2>Form Pengambilan Tinta</h2><table>${row('No.', 'PT-' + String(r.id).padStart(5, '0'))}${row('Tanggal', idDate(r.taken_on + 'T00:00'))}${row('Nama', esc(r.name))}${row('Divisi', esc(r.division))}${row('Kode Tinta', esc(cl(r.ink_codes)))}${st ? row('Printer', esc(st.printers.name)) : ''}${row('Jumlah', r.qty)}${row('Keterangan', esc(r.note) || '-')}</table><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
+  const d = idDate(r.taken_on + 'T00:00')
+  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><p>No. PT-${String(r.id).padStart(5, '0')} · Tanggal: ${d}</p><div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th></tr></thead><tbody><tr><td>${d}</td><td>${esc(r.name)}</td><td>${esc(r.division)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.qty}</td><td>${esc(r.note)}</td></tr></tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
 }
 function slipDialog(r) {
   const d = $('#dlg')
-  d.innerHTML = `${slip(r)}<div class="row"><button class="btn" data-act="close">Tutup</button><button class="btn prn" data-act="print-slip" data-id="${r.id}">🖨 Print Form</button></div>`
+  d.style.width = 'min(820px,96vw)'; d.innerHTML = `${slip(r)}<div class="row"><button class="btn" data-act="close">Tutup</button><button class="btn prn" data-act="print-slip" data-id="${r.id}">🖨 Print</button></div>`
   d.showModal()
 }
 function printSlip(r) {
