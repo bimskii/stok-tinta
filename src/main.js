@@ -58,7 +58,7 @@ function stokView() {
   <select id="fp" aria-label="Filter printer"><option value="">Semua printer</option>${opts(S.printers, 'id', p => p.name, f.printer)}</select>
   <select id="fc" aria-label="Filter kode tinta"><option value="">Semua kode/warna</option>${opts(S.codes, 'id', cl, f.code)}</select>
   <select id="fs" aria-label="Filter status"><option value="">Semua status</option>${['restok', 'normal', 'lebih'].map(k => `<option value="${k}"${f.status === k ? ' selected' : ''}>${LBL[k].slice(2)}</option>`).join('')}</select>
-  <button class="btn" data-act="clear">Hapus filter</button>${A ? oriSel() + '<button class="btn" data-act="print">Cetak Stok</button>' : ''}${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
+  <button class="btn" data-act="clear">Hapus filter</button>${A ? oriSel() + '<button class="btn prn" data-act="print">🖨 Cetak Stok</button>' : ''}${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
   fillStok()
@@ -109,7 +109,7 @@ function simpleForm(kind, r = {}) {
 function pickView() {
   const p = S.pf
   $('#main').innerHTML = `<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
-  <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn" data-act="print">Cetak Pengambilan</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
+  <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th>${isAdmin() ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>
   <div class="sign"><div>Pengambil</div><div>Petugas</div></div>`
