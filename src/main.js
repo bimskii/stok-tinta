@@ -110,7 +110,7 @@ function pickView() {
   const p = S.pf
   $('#main').innerHTML = `<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
   <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn prn" data-act="print">🖨 Print</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
-  <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
+  <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><p id="rng"></p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th>${isAdmin() ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>
   <div class="sign"><div>Pengambil</div><div>Petugas</div></div>`
   fillPick()
