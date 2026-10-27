@@ -109,8 +109,8 @@ function simpleForm(kind, r = {}) {
 /* ---------- Pengambilan ---------- */
 function pickView() {
   const p = S.pf
-  $('#main').innerHTML = `<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
-  <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
+  $('#main').innerHTML = `${isAdmin() ? '' : '<p class="noprint">Menampilkan catatan pengambilan Anda sendiri.</p>'}<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
+  <button class="btn" data-act="clear">Hapus filter</button>${isAdmin() ? oriSel() + '<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button>' : ''}<button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th><th class="act">Aksi</th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
   fillPick()
@@ -202,7 +202,7 @@ document.addEventListener('click', async e => {
   if (a === 'out') { await sb.auth.signOut(); S.user = null; render() }
   else if (a === 'retry') load()
   else if (a === 'close') $('#dlg').close()
-  else if (a === 'print') { if (S.tab === 'stok' && !isAdmin()) return; setPage(S.ori); window.print() }
+  else if (a === 'print') { if (!isAdmin()) return; setPage(S.ori); window.print() }
   else if (a === 'clear') { S.f = { q: '', printer: '', code: '', status: '' }; S.pf = { q: '', from: '', to: '' }; render() }
   else if (a === 'add-stok') stokForm()
   else if (a === 'edit-stok') stokForm(find(S.stocks))
@@ -214,7 +214,7 @@ document.addEventListener('click', async e => {
   else if (a === 'edit-kode') simpleForm('kode', find(S.codes))
   else if (a === 'del-kode') del('ink_codes', id, 'Hapus kode tinta ini? Kode yang masih dipakai tidak dapat dihapus.')
   else if (a === 'add-ambil') pickForm()
-  else if (a === 'add-line') $('#lines').insertAdjacentHTML('beforeend', lineHtml())
+  else if (a === 'add-line') $('#lines').insertAdjacentHTML('beforeend', lineHtml()), [...document.querySelectorAll('#lines .li-ink')].pop().focus()
   else if (a === 'rm-line') { if (document.querySelectorAll('#lines .line').length > 1) t.closest('.line').remove() }
   else if (a === 'add-div') divForm()
   else if (a === 'edit-div') divForm(find(S.divs))
@@ -225,6 +225,11 @@ document.addEventListener('click', async e => {
 })
 document.addEventListener('input', e => {
   if (e.target.id === 'ori') { S.ori = e.target.value; return }
+  if (e.target.classList.contains('li-ink')) {
+    const q = e.target.parentElement.querySelector('.li-qty')
+    if (!q.value && [...document.querySelectorAll('#inkopts option')].some(o => o.value === e.target.value.trim())) q.value = 1
+    return
+  }
   const t = e.target, m = { q: ['f', 'q'], fp: ['f', 'printer'], fc: ['f', 'code'], fs: ['f', 'status'], pq: ['pf', 'q'], pfrom: ['pf', 'from'], pto: ['pf', 'to'] }[t.id]
   if (m) { S[m[0]][m[1]] = t.value; S.tab === 'stok' ? fillStok() : fillPick() }
 })
