@@ -112,15 +112,17 @@ function pickView() {
   $('#main').innerHTML = `${isAdmin() ? '' : '<p class="noprint">Menampilkan catatan pengambilan Anda sendiri.</p>'}<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
   <button class="btn" data-act="clear">Hapus filter</button>${isAdmin() ? oriSel() + '<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button>' : ''}<button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
-  <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th><th class="act">Aksi</th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
+  <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Keterangan</th><th class="act"></th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
   fillPick()
 }
 function fillPick() {
-  const p = S.pf, qq = p.q.toLowerCase()
-  const rows = S.pickups.filter(r => (!qq || `${r.name} ${r.division} ${r.ink_codes.code} ${r.ink_codes.color}`.toLowerCase().includes(qq)) && (!p.from || r.taken_on >= p.from) && (!p.to || r.taken_on <= p.to))
-  const d = x => idDate(x + 'T00:00')
+  const p = S.pf, qq = p.q.toLowerCase(), d = x => idDate(x + 'T00:00'), g = new Map()
+  for (const r of S.pickups) { const k = r.batch_id || r.id; if (!g.has(k)) g.set(k, []); g.get(k).push(r) }
+  const rows = [...g.values()].map(a => a.sort((x, y) => x.id - y.id)).filter(a => { const h = a[0]
+    return (!qq || `${h.name} ${h.division} ${a.map(x => cl(x.ink_codes)).join(' ')}`.toLowerCase().includes(qq)) && (!p.from || h.taken_on >= p.from) && (!p.to || h.taken_on <= p.to) })
   $('#rng').textContent = p.from || p.to ? `Periode: ${p.from ? d(p.from) : '…'} s.d. ${p.to ? d(p.to) : '…'}` : `Semua tanggal · dicetak ${idDate(new Date())}`
-  $('#tb').innerHTML = rows.map(r => `<tr><td>${d(r.taken_on)}</td><td>${esc(r.name)}</td><td>${esc(r.division)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.qty}</td><td>${esc(r.note)}</td><td class="act"><button class="btn" data-act="form-ambil" data-id="${r.id}">Buka form</button>${isAdmin() ? ` <button class="btn" data-act="del-ambil" data-id="${r.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Belum ada catatan pengambilan yang cocok.</td></tr>'
+  $('#tb').innerHTML = rows.map(a => { const h = a[0]
+    return `<tr><td>${d(h.taken_on)}</td><td>${esc(h.name)}</td><td>${esc(h.division)}</td><td>${esc(h.note)}</td><td class="act"><button class="btn" data-act="form-ambil" data-id="${h.id}">Buka form</button>${isAdmin() ? ` <button class="btn" data-act="del-ambil" data-id="${h.id}">Hapus</button>` : ''}</td></tr>` }).join('') || '<tr><td colspan="5">Belum ada catatan pengambilan yang cocok.</td></tr>'
 }
 const inkLabel = r => `${cl(r.ink_codes)} · ${r.printers.name}`
 const lineHtml = () => `<div class="line"><input class="li-ink" list="inkopts" placeholder="Ketik atau pilih tinta…" aria-label="Tinta" autocomplete="off"><input class="li-qty" type="number" min="1" step="1" placeholder="Jml" aria-label="Jumlah"><button type="button" class="btn" data-act="rm-line" aria-label="Hapus baris">✕</button></div>`
@@ -171,16 +173,16 @@ function form(title, body, onSave, onInput) {
   }
   d.showModal()
 }
-async function del(table, id, msg) {
+async function del(table, id, msg, col = 'id') {
   if (!confirm(msg)) return
-  try { ok(await sb.from(table).delete().eq('id', id)); await load(); toast('Data dihapus.') } catch (e) { toast(e.message) }
+  try { ok(await sb.from(table).delete().eq(col, id)); await load(); toast('Data dihapus.') } catch (e) { toast(e.message) }
 }
 
 /* ---------- Form pengambilan ---------- */
 const setPage = o => { const st = $('#pg') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg' })); st.textContent = `@page{size:A4 ${o === 'landscape' ? 'landscape' : 'portrait'};margin:0}` }
 const slip = r => {
-  const rows = (r.batch_id ? S.pickups.filter(x => x.batch_id === r.batch_id) : [r]).sort((a, b) => a.id - b.id), h = rows[0], d = idDate(h.taken_on + 'T00:00')
-  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><p>No. PT-${String(h.id).padStart(5, '0')} · Tanggal: ${d}</p><div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th></tr></thead><tbody>${rows.map(x => `<tr><td>${d}</td><td>${esc(x.name)}</td><td>${esc(x.division)}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
+  const rows = (r.batch_id ? S.pickups.filter(x => x.batch_id === r.batch_id) : [r]).sort((a, b) => a.id - b.id), h = rows[0], row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`
+  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><table class="info">${row('No.', 'PT-' + String(h.id).padStart(5, '0'))}${row('Tanggal', idDate(h.taken_on + 'T00:00'))}${row('Nama', esc(h.name))}${row('Divisi', esc(h.division))}${h.note ? row('Keterangan', esc(h.note)) : ''}</table><div class="wrap"><table><thead><tr><th>No.</th><th>Kode Tinta</th><th class="n">Jumlah</th></tr></thead><tbody>${rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td></tr>`).join('')}</tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
 }
 function slipDialog(r) {
   const d = $('#dlg')
@@ -221,7 +223,7 @@ document.addEventListener('click', async e => {
   else if (a === 'del-div') del('divisions', id, 'Hapus kategori divisi ini? Catatan pengambilan lama tidak berubah.')
   else if (a === 'form-ambil') slipDialog(find(S.pickups))
   else if (a === 'print-slip') printSlip(find(S.pickups))
-  else if (a === 'del-ambil') del('pickups', id, 'Hapus catatan pengambilan ini? Stok tidak dikembalikan otomatis.')
+  else if (a === 'del-ambil') { const r = find(S.pickups); del('pickups', r.batch_id || id, 'Hapus catatan pengambilan ini (semua tinta di dalamnya)? Stok tidak dikembalikan otomatis.', r.batch_id ? 'batch_id' : 'id') }
 })
 document.addEventListener('input', e => {
   if (e.target.id === 'ori') { S.ori = e.target.value; return }

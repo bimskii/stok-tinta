@@ -43,3 +43,4 @@ thead{display:table-header-group}tr{break-inside:avoid}
 
 .line{display:flex;gap:8px;margin:6px 0}dialog .line .li-ink{flex:1;width:auto}dialog .line .li-qty{width:90px}
 h2{margin:20px 0 8px;font-size:18px}
+.slip .info{margin:8px 0 12px}.slip .info th{width:28%;text-align:left;background:#f7f3ee}
