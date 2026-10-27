@@ -109,10 +109,10 @@ function simpleForm(kind, r = {}) {
 /* ---------- Pengambilan ---------- */
 function pickView() {
   const p = S.pf
-  $('#main').innerHTML = `${isAdmin() ? '' : '<p class="noprint">Menampilkan catatan pengambilan Anda sendiri.</p>'}<div class="bar"><input id="pq" type="search" placeholder="Ketik untuk mencari" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
+  $('#main').innerHTML = `${isAdmin() ? '' : '<p class="noprint">Menampilkan catatan pengambilan Anda sendiri.</p>'}<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
   <button class="btn" data-act="clear">Hapus filter</button>${isAdmin() ? oriSel() + '<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button>' : ''}<button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
-  <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Keterangan</th><th class="act"></th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
+  <div class="wrap noprint"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Keterangan</th><th class="act"></th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div><div id="rpt"></div>`
   fillPick()
 }
 function fillPick() {
@@ -123,6 +123,9 @@ function fillPick() {
   $('#rng').textContent = p.from || p.to ? `Periode: ${p.from ? d(p.from) : '…'} s.d. ${p.to ? d(p.to) : '…'}` : `Semua tanggal · dicetak ${idDate(new Date())}`
   $('#tb').innerHTML = rows.map(a => { const h = a[0]
     return `<tr><td>${d(h.taken_on)}</td><td>${esc(h.name)}</td><td>${esc(h.division)}</td><td>${esc(h.note)}</td><td class="act"><button class="btn" data-act="form-ambil" data-id="${h.id}">Buka form</button>${isAdmin() ? ` <button class="btn" data-act="del-ambil" data-id="${h.id}">Hapus</button>` : ''}</td></tr>` }).join('') || '<tr><td colspan="5">Belum ada catatan pengambilan yang cocok.</td></tr>'
+  const kv = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`
+  $('#rpt').innerHTML = `<table class="flow"><thead><tr class="sp"><td></td></tr></thead><tbody><tr><td>${rows.map(a => { const h = a[0]
+    return `<div class="slip rb"><table class="info">${kv('No.', 'PT-' + String(h.id).padStart(5, '0'))}${kv('Tanggal', d(h.taken_on))}${kv('Nama', esc(h.name))}${kv('Divisi', esc(h.division))}${h.note ? kv('Keterangan', esc(h.note)) : ''}</table><table><thead><tr><th>No.</th><th>Kode Tinta</th><th class="n">Jumlah</th></tr></thead><tbody>${a.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td></tr>`).join('')}</tbody></table></div>` }).join('') || '<p>Tidak ada data yang cocok.</p>'}</td></tr></tbody><tfoot class="sp"><tr><td></td></tr></tfoot></table>`
 }
 const inkLabel = r => `${cl(r.ink_codes)} · ${r.printers.name}`
 const lineHtml = () => `<div class="line"><input class="li-ink" list="inkopts" placeholder="Ketik atau pilih tinta…" aria-label="Tinta" autocomplete="off"><input class="li-qty" type="number" min="1" step="1" placeholder="Jml" aria-label="Jumlah"><button type="button" class="btn" data-act="rm-line" aria-label="Hapus baris">✕</button></div>`
