@@ -4,16 +4,16 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPAB
 const sb = createClient(URL_ || 'http://localhost', KEY || 'x')
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const S = { user: null, profile: null, tab: 'stok', loading: false, err: '', printers: [], codes: [], stocks: [], pickups: [], profiles: [],
+const S = { user: null, profile: null, tab: 'stok', loading: false, err: '', printers: [], codes: [], stocks: [], pickups: [], profiles: [], divs: [],
   f: { q: '', printer: '', code: '', status: '' }, pf: { q: '', from: '', to: '' } }
 const LBL = { restok: '⚠ Perlu Restok', normal: '✓ Cukup', lebih: '▲ Melebihi Maksimum' }
 const status = r => r.current_stock < r.min_stock ? 'restok' : r.current_stock > r.max_stock ? 'lebih' : 'normal'
 const isAdmin = () => S.profile?.role === 'admin' && S.profile?.active
 const cl = c => c.color ? `${c.code} - ${c.color}` : c.code
-const oriSel = () => `<select id="ori" aria-label="Orientasi cetak"><option value="portrait"${S.ori !== 'landscape' ? ' selected' : ''}>Print Potrait</option><option value="landscape"${S.ori === 'landscape' ? ' selected' : ''}>Print Landscape</option></select>`
+const oriSel = () => `<select id="ori" aria-label="Orientasi cetak"><option value="portrait"${S.ori !== 'landscape' ? ' selected' : ''}>Cetak potret</option><option value="landscape"${S.ori === 'landscape' ? ' selected' : ''}>Cetak lanskap</option></select>`
 const today = () => new Date().toLocaleDateString('en-CA')
 const idDate = d => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum.</span>' : ''}`
+const badge = s => `<span class="badge ${s}">${LBL[s]}</span>${s === 'restok' ? '<span class="hint">Stok di bawah minimum — segera lakukan restok.</span>' : ''}`
 const opts = (l, v, t, sel, blank) => (blank ? '<option value="">Pilih…</option>' : '') + l.map(x => `<option value="${x[v]}"${String(x[v]) === String(sel) ? ' selected' : ''}>${esc(t(x))}</option>`).join('')
 const ok = ({ error }) => { if (error) throw new Error(error.code === '23505' ? 'Data sudah ada (duplikat).' : error.code === '23503' ? 'Data masih digunakan sehingga tidak dapat dihapus.' : error.code === '42501' ? 'Akses ditolak: izin tidak mencukupi.' : error.code === '23514' ? 'Nilai tidak valid (cek Min ≤ Max dan bilangan nonnegatif).' : error.message) }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 4000) }
@@ -27,12 +27,13 @@ async function load() {
     if (!pr || !pr.active) { await sb.auth.signOut(); S.user = null; S.loading = false; render(); $('#lerr').textContent = 'Akun Anda dinonaktifkan atau belum terdaftar. Hubungi admin.'; return }
     const q = [sb.from('printers').select('*').order('name'), sb.from('ink_codes').select('*').order('code').order('color'),
       sb.from('ink_stocks').select('*, printers(name), ink_codes(code,color)'),
-      sb.from('pickups').select('*, ink_codes(code,color)').order('taken_on', { ascending: false }).order('id', { ascending: false }).limit(500)]
+      sb.from('pickups').select('*, ink_codes(code,color)').order('taken_on', { ascending: false }).order('id', { ascending: false }).limit(500),
+      sb.from('divisions').select('*').order('name')]
     if (isAdmin()) q.push(sb.from('profiles').select('*').order('created_at'))
     const r = await Promise.all(q)
     const bad = r.find(x => x.error); if (bad) throw bad.error
-    ;[S.printers, S.codes, S.stocks, S.pickups] = r.slice(0, 4).map(x => x.data)
-    S.profiles = r[4]?.data || []
+    ;[S.printers, S.codes, S.stocks, S.pickups, S.divs] = r.slice(0, 5).map(x => x.data)
+    S.profiles = r[5]?.data || []
   } catch (e) { S.err = e.message || 'Gagal memuat data.' }
   S.loading = false; render()
 }
@@ -43,7 +44,7 @@ function render() {
   if (!S.user) {
     app.innerHTML = `<form class="login" id="login"><img src="/logo.png" alt="B&amp;B Zipper"><h1>Stok Tinta Printer</h1><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><p class="err" id="lerr" role="alert"></p><button class="btn pri">Masuk</button></form>`; return
   }
-  const tabs = isAdmin() ? [['stok', 'Stok Tinta'], ['printer', 'Data Printer'], ['kode', 'Kode Tinta'], ['ambil', 'Pengambilan Tinta'], ['admin', 'Admin']] : [['stok', 'Stok Tinta'], ['ambil', 'Pengambilan Tinta']]
+  const tabs = isAdmin() ? [['stok', 'Stok Tinta'], ['printer', 'Data Printer'], ['kode', 'Kode Tinta'], ['ambil', 'Pengambilan Tinta'], ['admin', 'Pengaturan']] : [['stok', 'Stok Tinta'], ['ambil', 'Pengambilan Tinta']]
   app.innerHTML = `<header class="top"><img class="brand" src="/logo.png" alt="B&amp;B Zipper"><nav>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><span class="who">${esc(S.user.email)} <button data-act="out">Keluar</button></span></header><main id="main"></main><dialog id="dlg"></dialog><div id="pform"></div><div id="toast" role="status"></div>`
   const m = $('#main')
   if (S.loading) m.innerHTML = '<div class="state">Memuat data…</div>'
@@ -58,7 +59,7 @@ function stokView() {
   <select id="fp" aria-label="Filter printer"><option value="">Semua printer</option>${opts(S.printers, 'id', p => p.name, f.printer)}</select>
   <select id="fc" aria-label="Filter kode tinta"><option value="">Semua kode/warna</option>${opts(S.codes, 'id', cl, f.code)}</select>
   <select id="fs" aria-label="Filter status"><option value="">Semua status</option>${['restok', 'normal', 'lebih'].map(k => `<option value="${k}"${f.status === k ? ' selected' : ''}>${LBL[k].slice(2)}</option>`).join('')}</select>
-  <button class="btn" data-act="clear">Hapus filter</button>${A ? oriSel() + '<button class="btn prn" data-act="print">🖨 Print</button>' : ''}${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
+  <button class="btn" data-act="clear">Hapus filter</button>${A ? oriSel() + '<button class="btn prn" data-act="print">🖨 Cetak Stok</button>' : ''}${A ? '<button class="btn pri" data-act="add-stok">+ Tambah catatan stok</button>' : ''}</div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Stok Tinta Printer</h1><p>Tanggal cetak: ${idDate(new Date())}</p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Printer</th><th>Kode Tinta</th><th class="n">Min</th><th class="n">Max</th><th class="n">Stok Saat Ini</th><th>Status</th>${A ? '<th class="act">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
   fillStok()
@@ -109,7 +110,7 @@ function simpleForm(kind, r = {}) {
 function pickView() {
   const p = S.pf
   $('#main').innerHTML = `<div class="bar"><input id="pq" type="search" placeholder="Cari nama, divisi, atau kode" value="${esc(p.q)}" aria-label="Cari"><label>Dari <input id="pfrom" type="date" value="${p.from}"></label><label>Sampai <input id="pto" type="date" value="${p.to}"></label>
-  <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn prn" data-act="print">🖨 Print</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
+  <button class="btn" data-act="clear">Hapus filter</button>${oriSel()}<button class="btn prn" data-act="print">🖨 Cetak Pengambilan</button><button class="btn pri" data-act="add-ambil">+ Catat pengambilan</button></div>
   <div class="only-print"><img class="plogo" src="/logo.png" alt=""><h1>Laporan Pengambilan Tinta</h1><p id="rng"></p></div>
   <div class="wrap"><table><thead><tr class="sp"><td colspan="9"></td></tr><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th><th class="act">Aksi</th></tr></thead><tbody id="tb"></tbody><tfoot class="sp"><tr><td colspan="9"></td></tr></tfoot></table></div>`
   fillPick()
@@ -121,24 +122,40 @@ function fillPick() {
   $('#rng').textContent = p.from || p.to ? `Periode: ${p.from ? d(p.from) : '…'} s.d. ${p.to ? d(p.to) : '…'}` : `Semua tanggal · dicetak ${idDate(new Date())}`
   $('#tb').innerHTML = rows.map(r => `<tr><td>${d(r.taken_on)}</td><td>${esc(r.name)}</td><td>${esc(r.division)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.qty}</td><td>${esc(r.note)}</td><td class="act"><button class="btn" data-act="form-ambil" data-id="${r.id}">Buka form</button>${isAdmin() ? ` <button class="btn" data-act="del-ambil" data-id="${r.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Belum ada catatan pengambilan yang cocok.</td></tr>'
 }
+const inkLabel = r => `${cl(r.ink_codes)} · ${r.printers.name}`
+const lineHtml = () => `<div class="line"><input class="li-ink" list="inkopts" placeholder="Ketik atau pilih tinta…" aria-label="Tinta" autocomplete="off"><input class="li-qty" type="number" min="1" step="1" placeholder="Jml" aria-label="Jumlah"><button type="button" class="btn" data-act="rm-line" aria-label="Hapus baris">✕</button></div>`
 function pickForm() {
-  form('Catat pengambilan tinta', `<label>Tanggal<input name="taken_on" type="date" value="${today()}" ${isAdmin() ? '' : 'disabled'}></label><label>Nama<input name="name"></label><label>Divisi<input name="division"></label>
-  <label>Kode Tinta<select name="stock_id">${opts(S.stocks.slice().sort((a, b) => cl(a.ink_codes).localeCompare(cl(b.ink_codes))), 'id', r => `${cl(r.ink_codes)} · ${r.printers.name} (stok ${r.current_stock})`, '', 1)}</select></label>
-  <label>Jumlah<input name="qty" type="number" min="1" step="1"></label><label>Keterangan (opsional)<textarea name="note" rows="2"></textarea></label><p>Stok akan dikurangi otomatis sesuai jumlah yang diambil.</p>`,
+  const st = S.stocks.slice().sort((a, b) => inkLabel(a).localeCompare(inkLabel(b))), map = new Map(st.map(r => [inkLabel(r), r]))
+  form('Catat pengambilan tinta', `<label>Tanggal<input name="taken_on" type="date" value="${today()}" ${isAdmin() ? '' : 'disabled'}></label><label>Nama<input name="name"></label>
+  <label>Divisi<select name="division">${opts(S.divs, 'name', x => x.name, '', 1)}</select></label>${S.divs.length ? '' : '<p class="err">Kategori divisi belum ada. Minta admin menambahkannya di menu Pengaturan.</p>'}
+  <datalist id="inkopts">${st.map(r => `<option value="${esc(inkLabel(r))}">stok ${r.current_stock}</option>`).join('')}</datalist>
+  <b>Daftar tinta</b><div id="lines">${lineHtml()}</div><button type="button" class="btn" data-act="add-line">+ Tambah tinta</button>
+  <label>Keterangan (opsional)<textarea name="note" rows="2"></textarea></label><p>Stok dikurangi otomatis sesuai jumlah yang diambil.</p>`,
   async d => {
-    const q = Number(d.qty)
-    if (!d.name.trim() || !d.division.trim() || !d.stock_id) throw new Error('Nama, divisi, dan kode tinta wajib diisi.')
-    if (!d.qty || !Number.isInteger(q) || q <= 0) throw new Error('Jumlah harus bilangan bulat lebih dari nol.')
-    const { data, error } = await sb.rpc('catat_pengambilan', { p_date: d.taken_on || null, p_name: d.name, p_division: d.division, p_stock_id: +d.stock_id, p_qty: q, p_note: d.note })
+    if (!d.name.trim() || !d.division) throw new Error('Nama dan divisi wajib diisi.')
+    const items = [...document.querySelectorAll('#lines .line')].map((el, i) => {
+      const r = map.get(el.querySelector('.li-ink').value.trim()), q = Number(el.querySelector('.li-qty').value)
+      if (!r) throw new Error(`Baris ${i + 1}: pilih tinta dari daftar.`)
+      if (!Number.isInteger(q) || q <= 0) throw new Error(`Baris ${i + 1}: jumlah harus bilangan bulat lebih dari nol.`)
+      return { stock_id: r.id, qty: q }
+    })
+    const { data, error } = await sb.rpc('catat_pengambilan_multi', { p_date: d.taken_on || null, p_name: d.name, p_division: d.division, p_note: d.note, p_items: items })
     if (error) throw new Error(error.message)
-    toast(`Tersimpan. Stok ${data.before} → ${data.after}`)
+    toast('Tersimpan. ' + data.items.map(i => { const r = S.stocks.find(x => x.id === i.stock_id); return `${cl(r.ink_codes)}: ${i.before}→${i.after}` }).join(', '))
   })
+  $('#dlg').style.width = 'min(640px,96vw)'
 }
 
 /* ---------- Admin ---------- */
 function adminView() {
-  $('#main').innerHTML = `<p class="noprint">Akun baru dibuat lewat Supabase (Authentication → Users → Add user); akun otomatis berperan Pengguna.</p>
+  $('#main').innerHTML = `<h2>Kategori Divisi</h2><div class="bar"><button class="btn pri" data-act="add-div">+ Tambah divisi</button></div>
+  <div class="wrap"><table><thead><tr><th>Nama divisi</th><th class="act">Aksi</th></tr></thead><tbody>${S.divs.map(x => `<tr><td>${esc(x.name)}</td><td class="act"><button class="btn" data-act="edit-div" data-id="${x.id}">Ubah</button> <button class="btn" data-act="del-div" data-id="${x.id}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="2">Belum ada kategori divisi.</td></tr>'}</tbody></table></div>
+  <h2>Pengguna</h2><p class="noprint">Akun baru dibuat lewat Supabase (Authentication → Users → Add user); akun otomatis berperan Pengguna.</p>
   <div class="wrap"><table><thead><tr><th>Email</th><th>Peran</th><th>Aktif</th></tr></thead><tbody>${S.profiles.map(u => `<tr><td>${esc(u.email)}</td><td><select data-uid="${u.id}" data-f="role"><option value="user"${u.role === 'user' ? ' selected' : ''}>Pengguna</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>Admin</option></select></td><td><input type="checkbox" data-uid="${u.id}" data-f="active" ${u.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>`
+}
+function divForm(r = {}) {
+  form(r.id ? 'Ubah divisi' : 'Tambah divisi', `<label>Nama divisi<input name="name" value="${esc(r.name)}"></label>`,
+    async d => { const name = d.name.trim(); if (!name) throw new Error('Nama divisi wajib diisi.'); ok(r.id ? await sb.from('divisions').update({ name }).eq('id', r.id) : await sb.from('divisions').insert({ name })) })
 }
 
 /* ---------- Dialog ---------- */
@@ -162,12 +179,12 @@ async function del(table, id, msg) {
 /* ---------- Form pengambilan ---------- */
 const setPage = o => { const st = $('#pg') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg' })); st.textContent = `@page{size:A4 ${o === 'landscape' ? 'landscape' : 'portrait'};margin:0}` }
 const slip = r => {
-  const d = idDate(r.taken_on + 'T00:00')
-  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><p>No. PT-${String(r.id).padStart(5, '0')} · Tanggal: ${d}</p><div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th></tr></thead><tbody><tr><td>${d}</td><td>${esc(r.name)}</td><td>${esc(r.division)}</td><td>${esc(cl(r.ink_codes))}</td><td class="n">${r.qty}</td><td>${esc(r.note)}</td></tr></tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
+  const rows = (r.batch_id ? S.pickups.filter(x => x.batch_id === r.batch_id) : [r]).sort((a, b) => a.id - b.id), h = rows[0], d = idDate(h.taken_on + 'T00:00')
+  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><p>No. PT-${String(h.id).padStart(5, '0')} · Tanggal: ${d}</p><div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Divisi</th><th>Kode Tinta</th><th class="n">Jumlah</th><th>Keterangan</th></tr></thead><tbody>${rows.map(x => `<tr><td>${d}</td><td>${esc(x.name)}</td><td>${esc(x.division)}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
 }
 function slipDialog(r) {
   const d = $('#dlg')
-  d.style.width = 'min(820px,96vw)'; d.innerHTML = `${slip(r)}<div class="row"><button class="btn" data-act="close">Tutup</button><button class="btn prn" data-act="print-slip" data-id="${r.id}">🖨 Print</button></div>`
+  d.style.width = 'min(820px,96vw)'; d.innerHTML = `${slip(r)}<div class="row"><button class="btn" data-act="close">Tutup</button><button class="btn prn" data-act="print-slip" data-id="${r.id}">🖨 Cetak Form</button></div>`
   d.showModal()
 }
 function printSlip(r) {
@@ -197,6 +214,11 @@ document.addEventListener('click', async e => {
   else if (a === 'edit-kode') simpleForm('kode', find(S.codes))
   else if (a === 'del-kode') del('ink_codes', id, 'Hapus kode tinta ini? Kode yang masih dipakai tidak dapat dihapus.')
   else if (a === 'add-ambil') pickForm()
+  else if (a === 'add-line') $('#lines').insertAdjacentHTML('beforeend', lineHtml())
+  else if (a === 'rm-line') { if (document.querySelectorAll('#lines .line').length > 1) t.closest('.line').remove() }
+  else if (a === 'add-div') divForm()
+  else if (a === 'edit-div') divForm(find(S.divs))
+  else if (a === 'del-div') del('divisions', id, 'Hapus kategori divisi ini? Catatan pengambilan lama tidak berubah.')
   else if (a === 'form-ambil') slipDialog(find(S.pickups))
   else if (a === 'print-slip') printSlip(find(S.pickups))
   else if (a === 'del-ambil') del('pickups', id, 'Hapus catatan pengambilan ini? Stok tidak dikembalikan otomatis.')
