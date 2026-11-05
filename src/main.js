@@ -182,10 +182,10 @@ async function del(table, id, msg, col = 'id') {
 }
 
 /* ---------- Form pengambilan ---------- */
-const setPage = o => { const st = $('#pg') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg' })); st.textContent = `@page{size:A4 ${o === 'landscape' ? 'landscape' : 'portrait'};margin:0}` }
+const setPage = o => { const st = $('#pg') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pg' })); st.textContent = `@page{size:${o === 'a5' ? 'A5 landscape' : 'A4 ' + (o === 'landscape' ? 'landscape' : 'portrait')};margin:0}` }
 const slip = r => {
-  const rows = (r.batch_id ? S.pickups.filter(x => x.batch_id === r.batch_id) : [r]).sort((a, b) => a.id - b.id), h = rows[0], row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`
-  return `<div class="slip"><img class="plogo" src="/logo.png" alt=""><h1>Form Pengambilan Tinta</h1><table class="info">${row('No.', 'PT-' + String(h.id).padStart(5, '0'))}${row('Tanggal', idDate(h.taken_on + 'T00:00'))}${row('Nama', esc(h.name))}${row('Divisi', esc(h.division))}${h.note ? row('Keterangan', esc(h.note)) : ''}</table><div class="wrap"><table><thead><tr><th>No.</th><th>Kode Tinta</th><th class="n">Jumlah</th></tr></thead><tbody>${rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td></tr>`).join('')}</tbody></table></div><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
+  const rows = (r.batch_id ? S.pickups.filter(x => x.batch_id === r.batch_id) : [r]).sort((a, b) => a.id - b.id), h = rows[0], kv = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`
+  return `<div class="slip"><div class="sh"><img class="plogo" src="/logo.png" alt=""><div class="st"><h1>Form Pengambilan Tinta</h1><span>No. PT-${String(h.id).padStart(5, '0')}</span></div></div><div class="ig"><table class="info">${kv('Tanggal', idDate(h.taken_on + 'T00:00'))}${kv('Nama', esc(h.name))}</table><table class="info">${kv('Divisi', esc(h.division))}${h.note ? kv('Keterangan', esc(h.note)) : ''}</table></div><table><thead><tr><th>No.</th><th>Kode Tinta</th><th class="n">Jumlah</th></tr></thead><tbody>${rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(cl(x.ink_codes))}</td><td class="n">${x.qty}</td></tr>`).join('')}</tbody></table><div class="sg"><div>Pengambil</div><div>Petugas</div></div></div>`
 }
 function slipDialog(r) {
   const d = $('#dlg')
@@ -193,7 +193,7 @@ function slipDialog(r) {
   d.showModal()
 }
 function printSlip(r) {
-  $('#pform').innerHTML = slip(r); document.body.classList.add('pf'); setPage('portrait')
+  $('#pform').innerHTML = slip(r); document.body.classList.add('pf'); setPage('a5')
   const done = () => { document.body.classList.remove('pf'); window.removeEventListener('afterprint', done) }
   window.addEventListener('afterprint', done); window.print()
 }

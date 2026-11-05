@@ -46,3 +46,5 @@ h2{margin:20px 0 8px;font-size:18px}
 .slip .info{width:auto;margin:8px 0 14px}.slip .info th,.slip .info td{border:0!important;background:none!important;padding:2px 10px 2px 0!important;text-align:left;width:auto;font-weight:400}.slip .info th{font-weight:600;width:8.5em;position:relative;padding-right:18px!important}.slip .info th::after{content:":";position:absolute;right:6px}
 #rpt{display:none}
 @media print{#rpt{display:block}.flow{width:100%}.flow>tbody>tr>td{border:0!important;padding:0!important}.flow>tbody>tr{break-inside:auto}.rb{break-inside:avoid;margin-bottom:8mm}.rb table{width:100%}}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.st{text-align:right}.st h1{margin:0!important;font-size:20px}.ig{display:flex;flex-wrap:wrap;gap:0 40px}.ig .info{margin:4px 0 10px!important}
+@media print{body.pf{padding:0 10mm}body.pf #pform{padding-top:8mm}body.pf .plogo{height:11mm}body.pf .st h1{font-size:15pt}body.pf .st span,body.pf .slip td,body.pf .slip th{font-size:10pt}body.pf .slip table:not(.info) td,body.pf .slip table:not(.info) th{padding:3px 6px}body.pf .sg{margin-top:12mm}.slip .info th{width:6.5em}}
