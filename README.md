@@ -1,27 +1,32 @@
-# Stok Tinta Printer
+# Printer Ink Inventory
 
-Vite (JavaScript) + Supabase (database, auth, RLS) + Vercel (hosting).
+Vite (JavaScript) + Supabase (Database, Auth, RLS) + Vercel (Hosting).
 
-## 1. Supabase
-1. Buat proyek di supabase.com.
-2. SQL Editor → tempel isi `supabase/migrations/001_init.sql` → Run (membuat tabel, RLS, fungsi, dan data contoh).
-3. Authentication → Users → **Add user** (email + kata sandi, centang auto-confirm). **Pengguna pertama otomatis menjadi Admin**; berikutnya berperan Pengguna (ubah di menu Admin).
-4. Project Settings → API: salin **Project URL** dan **anon public key**. Jangan pernah memakai `service_role` di aplikasi ini.
+## 1. Supabase Setup
 
-## 2. Jalankan lokal
-```
-cp .env.example .env.local   # isi URL dan anon key
+1. Create a new project at supabase.com.
+2. Go to **SQL Editor** → paste the contents of `supabase/migrations/001_init.sql` → click **Run** (creates tables, RLS policies, functions, and sample data).
+3. Go to **Authentication** → **Users** → **Add user** (enter email + password, check *Auto Confirm User*). **The first user automatically becomes an Admin**; subsequent users are assigned the User role (can be updated in the Admin menu).
+4. Go to **Project Settings** → **API**: copy the **Project URL** and **anon public key**. Never use the `service_role` key in this application.
+
+## 2. Running Locally
+
+```bash
+cp .env.example .env.local   # populate the Project URL and anon key
 npm install
 npm run dev
+
 ```
 
-## 3. Deploy ke Vercel
-1. Push proyek ke GitHub, lalu Vercel → Add New Project → pilih repo (preset Vite terdeteksi otomatis).
-2. Settings → Environment Variables: `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
-3. Deploy. Tambahkan URL Vercel di Supabase → Authentication → URL Configuration.
+## 3. Deploying to Vercel
 
-## Hak akses
-- **Admin**: kelola printer, kode tinta, stok, catatan pengambilan, peran/status akun, dan pengaturan pengurangan stok otomatis.
-- **Pengguna**: melihat/mencari/mencetak stok dan mencatat pengambilan. Izin ditegakkan oleh RLS dan fungsi `catat_pengambilan`, bukan hanya oleh tampilan.
-- Stok otomatis berkurang setiap ada pengambilan (atomik di database); transaksi ditolak bila stok kurang.
-- Jika Anda sudah menjalankan `001_init.sql` versi lama, jalankan juga `002_stok_selalu_berkurang.sql`.
+1. Push the project to GitHub, then go to **Vercel** → **Add New Project** → select the repository (the Vite preset is detected automatically).
+2. Go to **Settings** → **Environment Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Deploy. Add your Vercel URL in **Supabase** → **Authentication** → **URL Configuration**.
+
+## Access Permissions
+
+* **Admin**: Manage printers, ink codes, inventory stock, withdrawal logs, account roles/statuses, and automatic stock deduction settings.
+* **User**: View, search, and print inventory stock, as well as log ink withdrawals. Permissions are enforced via Row Level Security (RLS) and the `catat_pengambilan` database function, rather than relying solely on the UI.
+* Inventory stock is automatically deducted upon each withdrawal (executed atomically at the database level); transactions are rejected if available stock is insufficient.
+* If you previously executed an older version of `001_init.sql`, also run `002_stok_selalu_berkurang.sql`.
